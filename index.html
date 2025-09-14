@@ -1,0 +1,818 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BuildWise</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            transition: color 0.3s;
+            background-image: url('https://images.pexels.com/photos/1769399/pexels-photo-1769399.jpeg?auto=compress&cs=tinysrgb&w=1260&h=750&dpr=2');
+            background-size: cover;
+            background-position: center;
+            background-repeat: no-repeat;
+            background-attachment: fixed;
+        }
+
+        body::before {
+            content: '';
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(255, 255, 255, 0.4);
+            z-index: -1;
+            transition: background-color 0.3s;
+        }
+
+        body.dark::before {
+            background-color: rgba(0, 0, 0, 0.6);
+        }
+        .loading-container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 200px;
+        }
+        .loader {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #3498db;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        .design-card {
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        .design-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+        }
+        #blueprint-canvas, #interior-canvas {
+            border: 2px solid #333;
+            background-color: #f5f5f5;
+        }
+        .dark #blueprint-canvas, .dark #interior-canvas {
+            border-color: #e5e7eb;
+            background-color: #1a202c;
+        }
+    </style>
+</head>
+<body class="text-gray-900 dark:text-gray-100 flex items-center justify-center min-h-screen p-4">
+
+    <div id="app-container" class="w-full h-full flex items-center justify-center">
+
+        <div id="login-page" class="w-full max-w-md bg-white dark:bg-zinc-800 rounded-2xl shadow-xl overflow-hidden p-8 transition-all duration-300">
+            <div class="text-center">
+                <h1 class="text-3xl font-bold text-sky-600 dark:text-sky-400">BuildWise</h1>
+                <p id="page-title" class="text-lg mt-2 font-medium">Log In to Your Account</p>
+            </div>
+            <div class="mt-6 space-y-4">
+                <div>
+                    <label for="username" class="block text-sm font-medium">Email or Phone Number</label>
+                    <input type="text" id="username" placeholder="johndoe@example.com" class="mt-1 block w-full rounded-lg border-gray-300 dark:border-zinc-600 dark:bg-zinc-700 dark:text-gray-200 shadow-sm focus:border-sky-500 focus:ring-sky-500 p-3 outline-none transition-colors duration-200">
+                </div>
+                <div>
+                    <label for="password" class="block text-sm font-medium">Password</label>
+                    <input type="password" id="password" placeholder="••••••••" class="mt-1 block w-full rounded-lg border-gray-300 dark:border-zinc-600 dark:bg-zinc-700 dark:text-gray-200 shadow-sm focus:border-sky-500 focus:ring-sky-500 p-3 outline-none transition-colors duration-200">
+                </div>
+                <button id="auth-button" class="w-full py-3 px-4 rounded-lg bg-sky-600 hover:bg-sky-700 text-white font-semibold transition-colors duration-200 shadow-md">
+                    Log In
+                </button>
+                <div id="message-box" class="hidden text-sm p-3 rounded-lg text-center transition-all duration-300"></div>
+            </div>
+            <div class="mt-6 text-center text-sm">
+                <p id="toggle-text">Don't have an account? <a href="#" id="toggle-link" class="text-sky-600 hover:underline font-medium">Sign Up</a></p>
+            </div>
+        </div>
+
+        <div id="input-page" class="hidden w-full max-w-lg bg-white dark:bg-zinc-800 rounded-2xl shadow-xl p-8 transition-all duration-300">
+            <button onclick="showPage('login-page');" class="absolute top-4 left-4 p-2 rounded-full bg-gray-200 dark:bg-zinc-700 transition-colors duration-200 shadow-md">
+                <svg class="w-6 h-6 text-gray-800 dark:text-gray-200" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path>
+                </svg>
+            </button>
+            <div class="text-center">
+                <h1 class="text-3xl font-bold text-sky-600 dark:text-sky-400">BuildWise</h1>
+                <p class="text-lg mt-2 font-medium">Project Details</p>
+            </div>
+            <div class="mt-6 space-y-6">
+                <div>
+                    <label for="area" class="block text-sm font-medium">Area (sq.ft)</label>
+                    <input type="number" id="area" placeholder="e.g., 2000" class="mt-1 block w-full rounded-lg border-gray-300 dark:border-zinc-600 dark:bg-zinc-700 dark:text-gray-200 shadow-sm focus:border-sky-500 focus:ring-sky-500 p-3 outline-none transition-colors duration-200">
+                </div>
+                <div>
+                    <label for="floors" class="block text-sm font-medium">Number of Floors</label>
+                    <input type="number" id="floors" placeholder="e.g., 2" class="mt-1 block w-full rounded-lg border-gray-300 dark:border-zinc-600 dark:bg-zinc-700 dark:text-gray-200 shadow-sm focus:border-sky-500 focus:ring-sky-500 p-3 outline-none transition-colors duration-200">
+                </div>
+                <div>
+                    <label for="rooms" class="block text-sm font-medium">Number of Rooms</label>
+                    <input type="number" id="rooms" placeholder="e.g., 5" class="mt-1 block w-full rounded-lg border-gray-300 dark:border-zinc-600 dark:bg-zinc-700 dark:text-gray-200 shadow-sm focus:border-sky-500 focus:ring-sky-500 p-3 outline-none transition-colors duration-200">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium mb-2">Ceiling Type</label>
+                    <div class="flex space-x-4">
+                        <div class="flex items-center">
+                            <input type="radio" id="fall-ceiling" name="ceiling" value="fall" class="form-radio h-5 w-5 text-sky-600">
+                            <label for="fall-ceiling" class="ml-2">Fall Ceiling</label>
+                        </div>
+                        <div class="flex items-center">
+                            <input type="radio" id="arch-ceiling" name="ceiling" value="arch" class="form-radio h-5 w-5 text-sky-600">
+                            <label for="arch-ceiling" class="ml-2">Arch Ceiling</label>
+                        </div>
+                    </div>
+                </div>
+                
+                <button id="show-plans-button" class="w-full py-3 px-4 rounded-lg bg-sky-600 hover:bg-sky-700 text-white font-semibold transition-colors duration-200 shadow-md">
+                    Show Budget Plans
+                </button>
+
+                <div id="budget-plans-container" class="hidden mt-6 space-y-4">
+                    <h3 class="text-lg font-semibold text-center">Recommended Budget Plans</h3>
+                    <div id="budget-cards-container" class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        </div>
+                    
+                    <div class="mt-6 flex items-center justify-center">
+                        <span class="text-sm text-gray-400">or</span>
+                    </div>
+
+                    <div id="custom-budget-container">
+                        <div class="flex items-center mb-2">
+                            <input type="checkbox" id="budget-toggle" class="form-checkbox h-4 w-4 text-sky-600 rounded">
+                            <label for="budget-toggle" class="ml-2">Enter my own budget</label>
+                        </div>
+                        <div id="budget-input-container" class="hidden">
+                            <label for="budget" class="block text-sm font-medium">Your Custom Budget (in ₹)</label>
+                            <input type="number" id="budget" placeholder="e.g., 50,00,000" class="mt-1 block w-full rounded-lg border-gray-300 dark:border-zinc-600 dark:bg-zinc-700 dark:text-gray-200 shadow-sm focus:border-sky-500 focus:ring-sky-500 p-3 outline-none transition-colors duration-200">
+                        </div>
+                    </div>
+                    <button id="generate-button" class="w-full py-3 px-4 rounded-lg bg-sky-600 hover:bg-sky-700 text-white font-semibold transition-colors duration-200 shadow-md">
+                        Generate Estimate
+                    </button>
+                </div>
+                <div id="input-message-box" class="hidden text-sm p-3 rounded-lg text-center transition-all duration-300"></div>
+            </div>
+        </div>
+
+        <div id="estimate-page" class="hidden w-full max-w-2xl bg-white dark:bg-zinc-800 rounded-2xl shadow-xl p-8 transition-all duration-300">
+            <button onclick="showPage('input-page');" class="absolute top-4 left-4 p-2 rounded-full bg-gray-200 dark:bg-zinc-700 transition-colors duration-200 shadow-md">
+                <svg class="w-6 h-6 text-gray-800 dark:text-gray-200" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path>
+                </svg>
+            </button>
+            <div class="text-center">
+                <h1 class="text-3xl font-bold text-sky-600 dark:text-sky-400">Project Estimate</h1>
+                <p class="text-lg mt-2 font-medium">Your detailed cost breakdown</p>
+            </div>
+            <div id="estimate-content" class="mt-6 space-y-6">
+                <div class="p-6 rounded-lg bg-gray-100 dark:bg-zinc-700 shadow-inner">
+                    <h3 class="text-xl font-semibold mb-2">Summary</h3>
+                    <p>Based on your project details, here is a breakdown of the estimated costs.</p>
+                    <div class="mt-4 flex flex-col sm:flex-row justify-between items-center sm:space-x-4">
+                        <p class="text-2xl font-bold text-sky-600 dark:text-sky-400">₹<span id="total-cost">50,00,000</span></p>
+                        <p class="text-sm text-gray-500 dark:text-gray-400">Total Estimated Cost</p>
+                    </div>
+                </div>
+                <div id="budget-analysis" class="hidden text-center p-4 mt-4 rounded-lg"></div>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div class="p-4 rounded-lg bg-gray-100 dark:bg-zinc-700 shadow-md">
+                        <h4 class="text-md font-semibold text-gray-700 dark:text-gray-300">Materials</h4>
+                        <ul class="list-disc list-inside mt-2 text-gray-600 dark:text-gray-400">
+                            <li id="cost-cement">Cement: ₹0 bags</li>
+                            <li id="cost-sand">Sand: ₹0 tons</li>
+                            <li id="cost-steel">Steel: ₹0 tons</li>
+                            <li id="cost-bricks">Bricks: ₹0 units</li>
+                        </ul>
+                    </div>
+                    <div class="p-4 rounded-lg bg-gray-100 dark:bg-zinc-700 shadow-md">
+                        <h4 class="text-md font-semibold text-gray-700 dark:text-gray-300">Labor & Fittings</h4>
+                        <ul class="list-disc list-inside mt-2 text-gray-600 dark:text-gray-400">
+                            <li id="cost-labor">Labor Cost: ₹0</li>
+                            <li id="cost-painting">Painting Cost: ₹0</li>
+                            <li id="cost-tiles">Tiles Cost: ₹0</li>
+                            <li id="cost-plumbing">Plumbing Cost: ₹0</li>
+                            <li id="cost-windows">Windows Cost: ₹0</li>
+                            <li id="cost-doors">Doors Cost: ₹0</li>
+                            <li id="cost-ceiling">Ceiling Cost: ₹0</li>
+                        </ul>
+                    </div>
+                </div>
+                <div class="mt-6 text-center">
+                    <button id="view-design-button" class="w-full py-3 px-4 rounded-lg bg-sky-600 hover:bg-sky-700 text-white font-semibold transition-colors duration-200 shadow-md">
+                        Generate Building Designs
+                    </button>
+                </div>
+            </div>
+        </div>
+        
+        <div id="image-gen-page" class="hidden w-full max-w-4xl bg-white dark:bg-zinc-800 rounded-2xl shadow-xl p-8 transition-all duration-300">
+            <button onclick="showPage('estimate-page');" class="absolute top-4 left-4 p-2 rounded-full bg-gray-200 dark:bg-zinc-700 transition-colors duration-200 shadow-md">
+                <svg class="w-6 h-6 text-gray-800 dark:text-gray-200" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path>
+                </svg>
+            </button>
+            <div class="text-center mb-6">
+                <h1 class="text-3xl font-bold text-sky-600 dark:text-sky-400">Design Gallery</h1>
+                <p class="text-lg mt-2 font-medium">Select a design to view its blueprint and interior</p>
+            </div>
+            <div id="image-gallery-container" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-6">
+                </div>
+        </div>
+        
+        <div id="blueprint-page" class="hidden w-full h-screen max-w-5xl bg-white dark:bg-zinc-800 rounded-2xl shadow-xl p-8 transition-all duration-300">
+            <button onclick="showPage('image-gen-page');" class="absolute top-4 left-4 p-2 rounded-full bg-gray-200 dark:bg-zinc-700 transition-colors duration-200 shadow-md">
+                <svg class="w-6 h-6 text-gray-800 dark:text-gray-200" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path>
+                </svg>
+            </button>
+            <div class="text-center mb-4">
+                <h1 class="text-3xl font-bold text-sky-600 dark:text-sky-400">Final Design</h1>
+                <p class="text-lg mt-2 font-medium">Blueprint and 3D Interior View</p>
+            </div>
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-8 h-full">
+                <div class="flex flex-col items-center">
+                    <h2 class="text-xl font-semibold mb-4">Blueprint</h2>
+                    <canvas id="blueprint-canvas" class="w-full flex-grow rounded-lg shadow-inner"></canvas>
+                </div>
+                <div class="flex flex-col items-center">
+                    <h2 class="text-xl font-semibold mb-4">3D Interior View</h2>
+                    <canvas id="interior-canvas" class="w-full flex-grow rounded-lg shadow-inner"></canvas>
+                    <p class="mt-2 text-sm text-gray-500">Click and drag to rotate the view. Scroll to zoom.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="absolute top-4 right-4">
+        <button id="theme-toggle" class="p-2 rounded-full bg-gray-200 dark:bg-zinc-700 transition-colors duration-200 shadow-md">
+            <svg id="sun-icon" class="w-6 h-6 text-gray-800 dark:hidden" fill="currentColor" viewBox="0 0 24 24">
+                <path d="M12 2.5a.5.5 0 01.5.5v2a.5.5 0 01-1 0v-2a.5.5 0 01.5-.5zM17.536 4.464a.5.5 0 01.354.146l1.414 1.414a.5.5 0 01-.708.708l-1.414-1.414a.5.5 0 01.354-.854zM21 12a.5.5 0 01.5-.5h2a.5.5 0 010 1h-2a.5.5 0 01-.5-.5zM17.536 19.536a.5.5 0 01-.354-.146l-1.414-1.414a.5.5 0 01.708-.708l1.414 1.414a.5.5 0 01-.354.854zM12 21.5a.5.5 0 01-.5-.5v-2a.5.5 0 011 0v2a.5.5 0 01-.5.5zM6.464 19.536a.5.5 0 01-.354-.854l1.414-1.414a.5.5 0 01.708.708l-1.414 1.414a.5.5 0 01-.354.146zM3 12a.5.5 0 01-.5-.5h-2a.5.5 0 010 1h2a.5.5 0 01.5-.5zM6.464 4.464a.5.5 0 01.354.854l-1.414 1.414a.5.5 0 01-.708-.708l1.414-1.414a.5.5 0 01.354-.146z"/>
+                <path d="M12 16a4 4 0 100-8 4 4 0 000 8z"/>
+            </svg>
+            <svg id="moon-icon" class="w-6 h-6 text-gray-200 dark:block hidden" fill="currentColor" viewBox="0 0 24 24">
+                <path d="M12 3a9 9 0 019 9c0 4.97-4.03 9-9 9s-9-4.03-9-9c0-.42.03-.84.09-1.25A6.5 6.5 0 0012 3z"/>
+            </svg>
+        </button>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const loginPage = document.getElementById('login-page');
+            const inputPage = document.getElementById('input-page');
+            const estimatePage = document.getElementById('estimate-page');
+            const imageGenPage = document.getElementById('image-gen-page');
+            const blueprintPage = document.getElementById('blueprint-page');
+            const pageTitle = document.getElementById('page-title');
+            const authButton = document.getElementById('auth-button');
+            const toggleText = document.getElementById('toggle-text');
+            const usernameInput = document.getElementById('username');
+            const passwordInput = document.getElementById('password');
+            const messageBox = document.getElementById('message-box');
+            const themeToggle = document.getElementById('theme-toggle');
+            
+            // Building input page elements
+            const generateButton = document.getElementById('generate-button');
+            const showPlansButton = document.getElementById('show-plans-button');
+            const viewDesignButton = document.getElementById('view-design-button');
+            const inputMessageBox = document.getElementById('input-message-box');
+            const areaInput = document.getElementById('area');
+            const floorsInput = document.getElementById('floors');
+            const roomsInput = document.getElementById('rooms');
+            const budgetInputContainer = document.getElementById('budget-input-container');
+            const budgetInput = document.getElementById('budget');
+            const budgetToggle = document.getElementById('budget-toggle');
+            const budgetAnalysisBox = document.getElementById('budget-analysis');
+            const budgetPlansContainer = document.getElementById('budget-plans-container');
+            const budgetCardsContainer = document.getElementById('budget-cards-container');
+            const imageGalleryContainer = document.getElementById('image-gallery-container');
+
+            let isLogin = true;
+            let selectedBudget = null;
+            let projectDetails = {};
+            let isBlueprintDrawn = false;
+            let is3DInitiated = false;
+
+            window.showPage = (pageId) => {
+                loginPage.classList.add('hidden');
+                inputPage.classList.add('hidden');
+                estimatePage.classList.add('hidden');
+                imageGenPage.classList.add('hidden');
+                blueprintPage.classList.add('hidden');
+                document.getElementById(pageId).classList.remove('hidden');
+
+                if (pageId === 'blueprint-page') {
+                    if (!isBlueprintDrawn) {
+                        drawBlueprint(projectDetails.area, projectDetails.floors, projectDetails.rooms);
+                        isBlueprintDrawn = true;
+                    }
+                    if (!is3DInitiated) {
+                        init3DInterior(projectDetails.rooms, projectDetails.floors, projectDetails.ceilingType);
+                        is3DInitiated = true;
+                    }
+                } else if (pageId === 'image-gen-page') {
+                    generateBuildingDesigns(projectDetails.floors, projectDetails.rooms);
+                }
+            };
+
+            const handleToggle = (e) => {
+                e.preventDefault();
+                isLogin = !isLogin;
+                updateUI();
+                messageBox.classList.add('hidden');
+            };
+
+            const updateUI = () => {
+                if (isLogin) {
+                    pageTitle.textContent = "Log In to Your Account";
+                    authButton.textContent = "Log In";
+                    toggleText.innerHTML = "Don't have an account? <a href='#' id='toggle-link' class='text-sky-600 hover:underline font-medium'>Sign Up</a>";
+                } else {
+                    pageTitle.textContent = "Create a New Account";
+                    authButton.textContent = "Sign Up";
+                    toggleText.innerHTML = "Already have an account? <a href='#' id='toggle-link' class='text-sky-600 hover:underline font-medium'>Log In</a>";
+                }
+                const newToggleLink = document.getElementById('toggle-link');
+                if (newToggleLink) {
+                    newToggleLink.addEventListener('click', handleToggle);
+                }
+            };
+
+            authButton.addEventListener('click', () => {
+                const username = usernameInput.value.trim();
+                const password = passwordInput.value.trim();
+
+                if (username === '' || password === '') {
+                    const message = isLogin ? 'Please enter your credentials.' : 'Please provide your details.';
+                    showMessage(message, false);
+                    return;
+                }
+
+                if (isLogin) {
+                    showMessage('Login successful!', true);
+                    showPage('input-page');
+                } else {
+                    showMessage('Account created successfully! You can now log in.', true);
+                    isLogin = true;
+                    updateUI();
+                }
+            });
+
+            showPlansButton.addEventListener('click', () => {
+                const area = parseFloat(areaInput.value);
+                const floors = parseFloat(floorsInput.value);
+                const rooms = parseFloat(roomsInput.value);
+                const ceilingType = document.querySelector('input[name="ceiling"]:checked');
+                
+                if (isNaN(area) || area <= 0 || isNaN(floors) || floors <= 0 || isNaN(rooms) || rooms <= 0 || !ceilingType) {
+                    inputMessageBox.textContent = 'Please enter valid, positive numbers for all fields and select a ceiling type.';
+                    inputMessageBox.classList.remove('hidden');
+                    inputMessageBox.classList.add('bg-red-100', 'text-red-800', 'dark:bg-red-900', 'dark:text-red-100');
+                    return;
+                }
+                
+                projectDetails = { area, floors, rooms, ceilingType: ceilingType.value };
+
+                inputMessageBox.classList.add('hidden');
+                const calculatedTotalCost = calculateTotalCost(area, floors, rooms, ceilingType.value);
+                generateBudgetPlans(calculatedTotalCost);
+            });
+            
+            generateButton.addEventListener('click', () => {
+                const budgetProvided = budgetToggle.checked;
+                const customBudget = parseFloat(budgetInput.value);
+
+                if (!selectedBudget && (!budgetProvided || isNaN(customBudget) || customBudget <= 0)) {
+                     inputMessageBox.textContent = 'Please select a budget plan or enter a valid custom budget.';
+                     inputMessageBox.classList.remove('hidden');
+                     inputMessageBox.classList.add('bg-red-100', 'text-red-800', 'dark:bg-red-900', 'dark:text-red-100');
+                     return;
+                }
+                
+                const finalBudget = selectedBudget || customBudget;
+                calculateAndShowEstimate(projectDetails.area, projectDetails.floors, projectDetails.rooms, projectDetails.ceilingType, finalBudget);
+            });
+
+            budgetToggle.addEventListener('change', () => {
+                if (budgetToggle.checked) {
+                    budgetInputContainer.classList.remove('hidden');
+                } else {
+                    budgetInputContainer.classList.add('hidden');
+                    budgetInput.value = '';
+                }
+                document.querySelectorAll('.budget-card').forEach(card => card.classList.remove('ring-4', 'ring-sky-500'));
+                selectedBudget = null;
+            });
+
+            function formatRupee(value) {
+                return new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(value);
+            }
+
+            function calculateTotalCost(area, floors, rooms, ceilingType) {
+                const cementRatePerBag = 380;
+                const sandRatePerTon = 1000;
+                const steelRatePerTon = 65000;
+                const bricksRatePerUnit = 8;
+                const ratePerSqFtForPainting = 50;
+                const ratePerSqFtForTiles = 150;
+                const rateForPlumbing = 40000;
+                const rateForWindows = 25000;
+                const rateForDoors = 30000;
+                const rateForLabor = 1000; // per sq ft
+                const rateForFallCeiling = 200000;
+                const rateForArchCeiling = 0;
+
+                const windows = rooms * 2;
+                const doors = rooms * 1;
+
+                const cementMaterialCost = Math.round(area * 0.2) * cementRatePerBag;
+                const sandMaterialCost = Math.round(area * 0.05) * sandRatePerTon;
+                const steelMaterialCost = Math.round(area * 0.005) * steelRatePerTon;
+                const bricksMaterialCost = Math.round(area * 10) * bricksRatePerUnit;
+                const paintingCost = area * ratePerSqFtForPainting;
+                const tilesCost = area * ratePerSqFtForTiles;
+                const plumbingCost = rooms * rateForPlumbing;
+                const windowsCost = windows * rateForWindows;
+                const doorsCost = doors * rateForDoors;
+                const laborCost = area * rateForLabor;
+                const ceilingCost = (ceilingType === 'fall') ? rateForFallCeiling : rateForArchCeiling;
+
+                return cementMaterialCost + sandMaterialCost + steelMaterialCost + bricksMaterialCost + paintingCost + tilesCost + plumbingCost + windowsCost + doorsCost + laborCost + ceilingCost;
+            }
+
+            function generateBudgetPlans(totalCost) {
+                const plans = [
+                    { name: "Budget", cost: totalCost * 0.8 },
+                    { name: "Standard", cost: totalCost },
+                    { name: "Premium", cost: totalCost * 1.2 }
+                ];
+                
+                budgetPlansContainer.classList.remove('hidden');
+                budgetCardsContainer.innerHTML = '';
+                plans.forEach(plan => {
+                    const card = document.createElement('div');
+                    card.className = "budget-card p-4 rounded-lg bg-gray-100 dark:bg-zinc-700 shadow-md text-center cursor-pointer hover:bg-gray-200 dark:hover:bg-zinc-600 transition-all duration-200";
+                    card.innerHTML = `
+                        <h5 class="text-lg font-semibold">${plan.name}</h5>
+                        <p class="text-xl font-bold mt-1">${formatRupee(plan.cost)}</p>
+                        <p class="text-sm text-gray-500">Starting point for your budget</p>
+                    `;
+                    card.addEventListener('click', () => {
+                        document.querySelectorAll('.budget-card').forEach(c => c.classList.remove('ring-4', 'ring-sky-500'));
+                        card.classList.add('ring-4', 'ring-sky-500');
+                        selectedBudget = plan.cost;
+                        budgetToggle.checked = false;
+                        budgetInputContainer.classList.add('hidden');
+                    });
+                    budgetCardsContainer.appendChild(card);
+                });
+            }
+
+            function calculateAndShowEstimate(area, floors, rooms, ceilingType, budget) {
+                const baseTotalCost = calculateTotalCost(area, floors, rooms, ceilingType);
+                const parsedBudget = parseFloat(budget);
+                const scaleFactor = parsedBudget / baseTotalCost;
+                
+                const costFactors = {
+                    cement: 0.2, sand: 0.05, steel: 0.005, bricks: 10,
+                    painting: 50, tiles: 150, plumbing: 40000,
+                    windows: 25000, doors: 30000, labor: 1000,
+                    fallCeiling: 200000, archCeiling: 0,
+                    cementRatePerBag: 380, sandRatePerTon: 1000, steelRatePerTon: 65000, bricksRatePerUnit: 8,
+                };
+                
+                const cementBags = Math.round(area * costFactors.cement * scaleFactor);
+                const sandTons = Math.round(area * costFactors.sand * scaleFactor);
+                const steelTons = Math.round(area * costFactors.steel * scaleFactor);
+                const bricksUnits = Math.round(area * costFactors.bricks * scaleFactor);
+                const windows = rooms * 2;
+                const doors = rooms * 1;
+                
+                const cementMaterialCost = cementBags * costFactors.cementRatePerBag;
+                const sandMaterialCost = sandTons * costFactors.sandRatePerTon;
+                const steelMaterialCost = steelTons * costFactors.steelRatePerTon;
+                const bricksMaterialCost = bricksUnits * costFactors.bricksRatePerUnit;
+                const paintingCost = area * costFactors.painting * scaleFactor;
+                const tilesCost = area * costFactors.tiles * scaleFactor;
+                const plumbingCost = rooms * costFactors.plumbing * scaleFactor;
+                const windowsCost = windows * costFactors.windows * scaleFactor;
+                const doorsCost = doors * costFactors.doors * scaleFactor;
+                const laborCost = area * costFactors.labor * scaleFactor;
+                const ceilingCost = (ceilingType === 'fall') ? costFactors.fallCeiling * scaleFactor : 0;
+                
+                document.getElementById('total-cost').textContent = formatRupee(parsedBudget).replace('₹', '');
+                
+                budgetAnalysisBox.classList.remove('hidden', 'bg-red-100', 'text-red-800', 'bg-green-100', 'text-green-800', 'dark:bg-red-900', 'dark:text-red-100', 'dark:bg-green-900', 'dark:text-green-100');
+                if (baseTotalCost <= parsedBudget) {
+                    budgetAnalysisBox.textContent = `Excellent! The estimated cost of ${formatRupee(baseTotalCost)} is within your budget of ${formatRupee(parsedBudget)}.`;
+                    budgetAnalysisBox.classList.add('bg-green-100', 'text-green-800', 'dark:bg-green-900', 'dark:text-green-100');
+                } else {
+                    budgetAnalysisBox.textContent = `Warning: The estimated cost of ${formatRupee(baseTotalCost)} exceeds your budget of ${formatRupee(parsedBudget)}.`;
+                    budgetAnalysisBox.classList.add('bg-red-100', 'text-red-800', 'dark:bg-red-900', 'dark:text-red-100');
+                }
+                
+                document.getElementById('cost-cement').textContent = `Cement: ${cementBags} bags (${formatRupee(cementMaterialCost)})`;
+                document.getElementById('cost-sand').textContent = `Sand: ${sandTons} tons (${formatRupee(sandMaterialCost)})`;
+                document.getElementById('cost-steel').textContent = `Steel: ${steelTons} tons (${formatRupee(steelMaterialCost)})`;
+                document.getElementById('cost-bricks').textContent = `Bricks: ${bricksUnits} units (${formatRupee(bricksMaterialCost)})`;
+                document.getElementById('cost-labor').textContent = `Labor Cost: ${formatRupee(laborCost)}`;
+                document.getElementById('cost-painting').textContent = `Painting Cost: ${formatRupee(paintingCost)}`;
+                document.getElementById('cost-tiles').textContent = `Tiles Cost: ${formatRupee(tilesCost)}`;
+                document.getElementById('cost-plumbing').textContent = `Plumbing Cost: ${formatRupee(plumbingCost)}`;
+                document.getElementById('cost-windows').textContent = `Windows Cost: ${formatRupee(windowsCost)}`;
+                document.getElementById('cost-doors').textContent = `Doors Cost: ${formatRupee(doorsCost)}`;
+                document.getElementById('cost-ceiling').textContent = `Ceiling Cost: ${formatRupee(ceilingCost)}`;
+
+                showPage('estimate-page');
+            }
+
+            function showMessage(msg, isSuccess) {
+                messageBox.textContent = msg;
+                messageBox.classList.remove('hidden');
+                messageBox.classList.remove('bg-red-100', 'text-red-800', 'dark:bg-red-900', 'dark:text-red-100', 'bg-green-100', 'text-green-800', 'dark:bg-green-900', 'dark:text-green-100');
+
+                if (isSuccess) {
+                    messageBox.classList.add('bg-green-100', 'text-green-800', 'dark:bg-green-900', 'dark:text-green-100');
+                } else {
+                    messageBox.classList.add('bg-red-100', 'text-red-800', 'dark:bg-red-900', 'dark:text-red-100');
+                }
+            }
+
+            themeToggle.addEventListener('click', () => {
+                document.body.classList.toggle('dark');
+            });
+
+            if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+                document.body.classList.add('dark');
+            }
+
+            updateUI();
+            
+            viewDesignButton.addEventListener('click', () => {
+                isBlueprintDrawn = false;
+                is3DInitiated = false;
+                showPage('image-gen-page');
+            });
+
+            function generateBuildingDesigns(floors, rooms) {
+                imageGalleryContainer.innerHTML = `
+                    <div class="loading-container col-span-full">
+                        <div class="loader"></div>
+                        <p class="mt-4 text-gray-500">Generating designs...</p>
+                    </div>
+                `;
+
+                // Use placeholder images with descriptions based on project details
+                const designs = getRelevantImages(floors, rooms);
+
+                setTimeout(() => {
+                    imageGalleryContainer.innerHTML = '';
+                    designs.forEach(design => {
+                        const card = document.createElement('div');
+                        card.className = "design-card p-4 rounded-lg bg-gray-100 dark:bg-zinc-700 shadow-md text-center cursor-pointer hover:bg-gray-200 dark:hover:bg-zinc-600 transition-all duration-200";
+                        card.innerHTML = `
+                            <h4 class="font-semibold text-lg mb-2">${design.name}</h4>
+                            <p class="text-sm text-gray-500 mb-4">${design.description}</p>
+                            <img src="${design.url}" alt="${design.name}" class="w-full h-48 object-cover rounded-lg">
+                        `;
+                        card.addEventListener('click', () => {
+                            showPage('blueprint-page');
+                        });
+                        imageGalleryContainer.appendChild(card);
+                    });
+                }, 2000); // Simulate API call delay
+            }
+
+            function getRelevantImages(floors, rooms) {
+                if (floors <= 1 && rooms <= 2) {
+                    return [
+                        { name: 'Minimalist Bungalow', description: 'A sleek, open-plan single-floor home for modern living.', url: 'https://images.pexels.com/photos/1115804/pexels-photo-1115804.jpeg?auto=compress&cs=tinysrgb&w=1260&h=750&dpr=2' },
+                        { name: 'Cozy Cottage', description: 'A small, warm home with a classic feel, perfect for a couple.', url: 'https://images.pexels.com/photos/101808/pexels-photo-101808.jpeg?auto=compress&cs=tinysrgb&w=1260&h=750&dpr=2' },
+                        { name: 'Modern Studio', description: 'An efficient single-story design focused on utility and style.', url: 'https://images.pexels.com/photos/259962/pexels-photo-259962.jpeg?auto=compress&cs=tinysrgb&w=1260&h=750&dpr=2' }
+                    ];
+                } else if (floors <= 1 && rooms >= 3) {
+                    return [
+                        { name: 'Family Ranch Home', description: 'A spacious one-story home with ample space for a large family.', url: 'https://images.pexels.com/photos/259580/pexels-photo-259580.jpeg?auto=compress&cs=tinysrgb&w=1260&h=750&dpr=2' },
+                        { name: 'Contemporary Bungalow', description: 'A modern design with a large patio and a seamless indoor-outdoor feel.', url: 'https://images.pexels.com/photos/1732414/pexels-photo-1732414.jpeg?auto=compress&cs=tinysrgb&w=1260&h=750&dpr=2' },
+                        { name: 'L-Shaped Design', description: 'A unique one-story design that wraps around a central garden area.', url: 'https://images.pexels.com/photos/236102/pexels-photo-236102.jpeg?auto=compress&cs=tinysrgb&w=1260&h=750&dpr=2' }
+                    ];
+                } else if (floors <= 2 && rooms <= 5) {
+                    return [
+                        { name: 'Classic Two-Story', description: 'A timeless design with separate living spaces on each floor.', url: 'https://images.pexels.com/photos/106399/pexels-photo-106399.jpeg?auto=compress&cs=tinysrgb&w=1260&h=750&dpr=2' },
+                        { name: 'Vertical Townhouse', description: 'An elegant, space-saving design with a smaller footprint and modern facade.', url: 'https://images.pexels.com/photos/186077/pexels-photo-186077.jpeg?auto=compress&cs=tinysrgb&w=1260&h=750&dpr=2' },
+                        { name: 'Suburban Family Home', description: 'A cozy two-story house with a large backyard and welcoming front porch.', url: 'https://images.pexels.com/photos/1571460/pexels-photo-1571460.jpeg?auto=compress&cs=tinysrgb&w=1260&h=750&dpr=2' }
+                    ];
+                } else if (floors <= 2 && rooms >= 6) {
+                    return [
+                        { name: 'Grand Mansion', description: 'A luxurious two-story home with a sprawling layout and a grand entrance.', url: 'https://images.pexels.com/photos/323780/pexels-photo-323780.jpeg?auto=compress&cs=tinysrgb&w=1260&h=750&dpr=2' },
+                        { name: 'Modern Estate', description: 'An architectural marvel with clean lines, large windows, and a multi-level design.', url: 'https://images.pexels.com/photos/209274/pexels-photo-209274.jpeg?auto=compress&cs=tinysrgb&w=1260&h=750&dpr=2' },
+                        { name: 'Symmetrical Villa', description: 'A beautifully balanced design with a central axis and extensive landscaping.', url: 'https://images.pexels.com/photos/1396122/pexels-photo-1396122.jpeg?auto=compress&cs=tinysrgb&w=1260&h=750&dpr=2' }
+                    ];
+                } else { // For projects with 3 or more floors
+                    return [
+                        { name: 'Multi-Level Residence', description: 'A complex, multi-story home designed for a large, modern family.', url: 'https://images.pexels.com/photos/280221/pexels-photo-280221.jpeg?auto=compress&cs=tinysrgb&w=1260&h=750&dpr=2' },
+                        { name: 'High-Rise Condo', description: 'An urban-inspired design with multiple floors and a focus on vertical space.', url: 'https://images.pexels.com/photos/2102587/pexels-photo-2102587.jpeg?auto=compress&cs=tinysrgb&w=1260&h=750&dpr=2' },
+                        { name: 'Luxury Penthouse', description: 'A grand, multi-floor living space with extensive views and high-end finishes.', url: 'https://images.pexels.com/photos/2089698/pexels-photo-2089698.jpeg?auto=compress&cs=tinysrgb&w=1260&h=750&dpr=2' }
+                    ];
+                }
+            }
+            
+            function drawBlueprint(area, floors, rooms) {
+                const canvas = document.getElementById('blueprint-canvas');
+                const ctx = canvas.getContext('2d');
+                
+                const canvasWidth = canvas.offsetWidth;
+                const canvasHeight = canvas.offsetHeight;
+                canvas.width = canvasWidth;
+                canvas.height = canvasHeight;
+                ctx.clearRect(0, 0, canvasWidth, canvasHeight);
+
+                const margin = 40;
+                const usableWidth = canvasWidth - 2 * margin;
+                const usableHeight = canvasHeight - 2 * margin;
+
+                const roomsPerFloor = Math.ceil(rooms / floors);
+                const cols = Math.ceil(Math.sqrt(roomsPerFloor));
+                const rows = Math.ceil(roomsPerFloor / cols);
+
+                const roomSize = Math.min((usableWidth / cols) - 10, (usableHeight / floors / rows) - 20);
+                const wallThickness = 2;
+                const labelSize = 12;
+
+                ctx.font = `bold ${labelSize}px "Inter", sans-serif`;
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                
+                ctx.fillStyle = document.body.classList.contains('dark') ? '#e0e0e0' : '#1e40af';
+                ctx.fillText(`BUILDING PLAN`, canvasWidth / 2, margin);
+                ctx.font = `12px "Inter", sans-serif`;
+                ctx.fillStyle = document.body.classList.contains('dark') ? '#a0a0a0' : '#4a5568';
+                ctx.fillText(`Area: ${area} sq.ft | Floors: ${floors} | Rooms: ${rooms}`, canvasWidth / 2, margin + 20);
+
+                for (let f = 0; f < floors; f++) {
+                    const floorYOffset = margin * 2 + f * (rows * roomSize + (rows - 1) * 10 + 30);
+
+                    ctx.font = `bold 16px "Inter", sans-serif`;
+                    ctx.fillStyle = document.body.classList.contains('dark') ? '#ffffff' : '#000000';
+                    ctx.fillText(`FLOOR ${f + 1}`, canvasWidth / 2, floorYOffset + 10);
+
+                    for (let r = 0; r < roomsPerFloor; r++) {
+                        const col = r % cols;
+                        const row = Math.floor(r / cols);
+                        const x = margin + col * (roomSize + 10);
+                        const y = floorYOffset + 25 + row * (roomSize + 10);
+
+                        ctx.strokeStyle = document.body.classList.contains('dark') ? '#ffffff' : '#000000';
+                        ctx.lineWidth = wallThickness;
+                        ctx.strokeRect(x, y, roomSize, roomSize);
+                        
+                        ctx.fillStyle = document.body.classList.contains('dark') ? '#444444' : '#e0f7fa';
+                        ctx.fillRect(x, y, roomSize, roomSize);
+
+                        ctx.fillStyle = document.body.classList.contains('dark') ? '#ffffff' : '#000000';
+                        ctx.fillText(`ROOM ${r + 1}`, x + roomSize / 2, y + roomSize / 2);
+
+                        ctx.font = '10px "Inter", sans-serif';
+                        ctx.fillStyle = document.body.classList.contains('dark') ? '#ffffff' : '#000000';
+                        ctx.fillText(`${Math.round(Math.sqrt(area / rooms))} ft`, x + roomSize / 2, y + roomSize + 5);
+                        ctx.save();
+                        ctx.translate(x - 5, y + roomSize / 2);
+                        ctx.rotate(-Math.PI / 2);
+                        ctx.fillText(`${Math.round(Math.sqrt(area / rooms))} ft`, 0, 0);
+                        ctx.restore();
+                    }
+                }
+            }
+            
+            let scene, camera, renderer, mouseX = 0, mouseY = 0, isDragging = false;
+            let targetRotationX = 0, targetRotationY = 0;
+            
+            function init3DInterior(rooms, floors, ceilingType) {
+                const canvas = document.getElementById('interior-canvas');
+                
+                scene = new THREE.Scene();
+                scene.background = new THREE.Color(document.body.classList.contains('dark') ? 0x1a202c : 0xf0f0f0);
+
+                camera = new THREE.PerspectiveCamera(75, canvas.clientWidth / canvas.clientHeight, 0.1, 1000);
+                camera.position.set(20, 10, 20);
+                camera.lookAt(new THREE.Vector3(0, 0, 0));
+
+                renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true });
+                renderer.setSize(canvas.clientWidth, canvas.clientHeight);
+                renderer.shadowMap.enabled = true;
+                renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+                const ambientLight = new THREE.AmbientLight(0xffffff, 0.5);
+                scene.add(ambientLight);
+                const directionalLight = new THREE.DirectionalLight(0xffffff, 0.8);
+                directionalLight.position.set(10, 15, 10);
+                directionalLight.castShadow = true;
+                scene.add(directionalLight);
+
+                const roomWidth = 15;
+                const roomDepth = 15;
+                const wallHeight = 10;
+                const roomsPerFloor = Math.ceil(rooms / floors);
+                const gridSize = Math.ceil(Math.sqrt(roomsPerFloor));
+
+                const wallColor = new THREE.Color(document.body.classList.contains('dark') ? 0x5a6a7c : 0xb0c4de);
+                const floorColor = new THREE.Color(document.body.classList.contains('dark') ? 0x543825 : 0x8b4513);
+                const ceilingColor = new THREE.Color(document.body.classList.contains('dark') ? 0x333333 : 0xf5f5f5);
+
+                for (let f = 0; f < floors; f++) {
+                    const floorY = f * (wallHeight + 0.1);
+                    
+                    for (let r = 0; r < roomsPerFloor; r++) {
+                        const roomX = (r % gridSize) * roomWidth;
+                        const roomZ = Math.floor(r / gridSize) * roomDepth;
+
+                        const floorGeometry = new THREE.PlaneGeometry(roomWidth, roomDepth);
+                        const floorMaterial = new THREE.MeshStandardMaterial({ color: floorColor });
+                        const floor = new THREE.Mesh(floorGeometry, floorMaterial);
+                        floor.rotation.x = -Math.PI / 2;
+                        floor.position.set(roomX + roomWidth / 2, floorY, roomZ + roomDepth / 2);
+                        floor.receiveShadow = true;
+                        scene.add(floor);
+
+                        const wallMaterial = new THREE.MeshStandardMaterial({ color: wallColor });
+                        
+                        const backWall = new THREE.Mesh(new THREE.BoxGeometry(roomWidth, wallHeight, 0.2), wallMaterial);
+                        backWall.position.set(roomX + roomWidth / 2, floorY + wallHeight / 2, roomZ);
+                        backWall.castShadow = true;
+                        backWall.receiveShadow = true;
+                        scene.add(backWall);
+
+                        const frontWall = new THREE.Mesh(new THREE.BoxGeometry(roomWidth, wallHeight, 0.2), wallMaterial);
+                        frontWall.position.set(roomX + roomWidth / 2, floorY + wallHeight / 2, roomZ + roomDepth);
+                        frontWall.castShadow = true;
+                        frontWall.receiveShadow = true;
+                        scene.add(frontWall);
+
+                        const leftWall = new THREE.Mesh(new THREE.BoxGeometry(0.2, wallHeight, roomDepth), wallMaterial);
+                        leftWall.position.set(roomX, floorY + wallHeight / 2, roomZ + roomDepth / 2);
+                        leftWall.castShadow = true;
+                        leftWall.receiveShadow = true;
+                        scene.add(leftWall);
+
+                        const rightWall = new THREE.Mesh(new THREE.BoxGeometry(0.2, wallHeight, roomDepth), wallMaterial);
+                        rightWall.position.set(roomX + roomWidth, floorY + wallHeight / 2, roomZ + roomDepth / 2);
+                        rightWall.castShadow = true;
+                        rightWall.receiveShadow = true;
+                        scene.add(rightWall);
+
+                        if (ceilingType === 'fall') {
+                            const ceilingGeometry = new THREE.PlaneGeometry(roomWidth, roomDepth);
+                            const ceilingMaterial = new THREE.MeshStandardMaterial({ color: ceilingColor });
+                            const ceiling = new THREE.Mesh(ceilingGeometry, ceilingMaterial);
+                            ceiling.rotation.x = Math.PI / 2;
+                            ceiling.position.set(roomX + roomWidth / 2, floorY + wallHeight, roomZ + roomDepth / 2);
+                            ceiling.receiveShadow = true;
+                            scene.add(ceiling);
+                        }
+                    }
+                }
+
+                function onMouseDown(event) {
+                    isDragging = true;
+                }
+                function onMouseUp(event) {
+                    isDragging = false;
+                }
+                function onMouseMove(event) {
+                    if (isDragging) {
+                        const movementX = event.movementX || 0;
+                        const movementY = event.movementY || 0;
+                        camera.rotation.y -= movementX * 0.005;
+                        camera.rotation.x -= movementY * 0.005;
+                    }
+                }
+                function onMouseWheel(event) {
+                    camera.position.z += event.deltaY * 0.01;
+                }
+                
+                canvas.addEventListener('mousedown', onMouseDown);
+                canvas.addEventListener('mouseup', onMouseUp);
+                canvas.addEventListener('mousemove', onMouseMove);
+                canvas.addEventListener('wheel', onMouseWheel);
+                
+                function animate() {
+                    requestAnimationFrame(animate);
+                    renderer.render(scene, camera);
+                }
+                animate();
+            }
+        });
+    </script>
+</body>
+</html>
